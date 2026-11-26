@@ -40,9 +40,9 @@ class AdminController {
     public function sales() {
         AuthController::redirectIfNeeded('employee');
 
-        $totalSales = $this->saleModel->getTotalSales();
-        $revenue = $this->saleModel->getRevenue();
         $sales = $this->saleModel->getAll();
+        $totalSales = count($sales);
+        $revenue = $this->saleModel->getRevenue();
         [$mostSoldMedicine, $mostSalesCount] = $this->medicineModel->getMostSoldMedicine();
 
         require __DIR__ . '/../Views/admin/sales.php';
