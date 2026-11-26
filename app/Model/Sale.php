@@ -60,25 +60,18 @@ class Sale {
     public static function getSaleItems($saleId) {
         global $dbConnection;
 
-        $statement = $dbConnection->prepare("SELECT * FROM sales_details WHERE saleId = ?");
+        $statement = $dbConnection->prepare(
+            "SELECT medicines.name as medicineName, quantity, unitPrice, subTotal 
+            FROM sales_details 
+            JOIN boxes
+                ON sales_details.boxId = boxes.id
+            JOIN medicines 
+                ON boxes.medicineId = medicines.id
+            WHERE saleId = ?"
+        );
         $statement = bindAndExecuteStatement($statement, 'i', [$saleId])['statement'];
 
         $saleItems = $statement->get_result()->fetch_all(MYSQLI_ASSOC);
-
-        $medicineIdQuery = "SELECT medicineId FROM boxes WHERE id = ?";
-
-        for ($i=0; $i < count($saleItems); $i++) { 
-            $boxId = $saleItems[$i]['boxId'];
-
-            $statement = $dbConnection->prepare($medicineIdQuery);
-            $statement = bindAndExecuteStatement($statement, 'i', [$boxId])['statement'];
-
-            $medicineId = $statement->get_result()->fetch_assoc()['medicineId'];
-
-            $medicineName = Medicine::findMedicineName($medicineId);
-
-            $saleItems[$i]['medicineName'] = $medicineName;
-        }
 
         return $saleItems;
     }
@@ -99,7 +92,7 @@ class Sale {
 
     public function getTotalPurchaseCost() {
         $saleDetails = $this->db->query("SELECT boxId, quantity FROM sales_details;")->fetch_all(MYSQLI_ASSOC);
-        
+
         $boxes = MedicineBox::getBoxesWithTheirPurchasePrices();
         $cost = 0;
 
@@ -117,7 +110,7 @@ class Sale {
 
         while ($detail = $saleDetails->fetch_assoc()) {
             if (!isset($boxes[$detail['boxId']])) $boxes[$detail['boxId']] = $detail['quantity'];
-            else $boxes[$detail['boxId']] += $detail['quantity'];           
+            else $boxes[$detail['boxId']] += $detail['quantity'];
         }
 
         return $boxes;
@@ -150,7 +143,7 @@ class Sale {
             $day = '0' . (string)$day;
         }
 
-        $date = "$year-$month-$day"; 
+        $date = "$year-$month-$day";
 
         return $date;
     }
@@ -169,8 +162,8 @@ class Sale {
 
     public function addSaleItems($itemsCount, $saleId, $boxIds, $quantities, $unitPrices, $subTotals) {
         $status = false;
-        
-        for ($i=0; $i < $itemsCount; $i++) {
+
+        for ($i = 0; $i < $itemsCount; $i++) {
             $status = $this->addSaleItem($saleId, $boxIds[$i], $quantities[$i], $unitPrices[$i], $subTotals[$i]);
         }
 
@@ -180,7 +173,7 @@ class Sale {
     public function getLastSaleId() {
         $id = $this->db->query(
             "SELECT MAX(id) FROM sales;"
-        )->fetch_assoc()['MAX(id)']; 
+        )->fetch_assoc()['MAX(id)'];
 
         return $id;
     }
@@ -207,7 +200,7 @@ class Sale {
         $quantities = $data['quantity'];
         $paymentMethod = $data['paymentMethod'];
         $cashierId = $data['cashierId'];
-        $saleDate = $this->getSaleDate(); 
+        $saleDate = $this->getSaleDate();
 
         $saleItemsCount = count($boxIds);
         $subTotal = 0;
@@ -215,7 +208,7 @@ class Sale {
 
         $subTotals = [];
 
-        for ($i=0; $i < $saleItemsCount; $i++) { 
+        for ($i = 0; $i < $saleItemsCount; $i++) {
             $subTotal = +$quantities[$i] * +$unitPrices[$i];
 
             $subTotals[] = $subTotal;
@@ -229,7 +222,7 @@ class Sale {
         if (!$stockUpdated) return $stockUpdated;
 
         $saleId = $this->addSale($totalBill, $cashierId, $paymentMethod, $saleDate);
-        
+
         $status = false;
 
         if ($saleId) {
